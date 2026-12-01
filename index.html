@@ -1,0 +1,478 @@
+<title>Gilla Soundboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* Layout: one-thumb phone board. Sticky control strip on top, 3-column pad grid, setup notes at the bottom.
+   Single dark look on purpose, taken from the game's red-fog / blue-gorilla cover art. */
+:root {
+  color-scheme: dark;
+  --bg: #120a0c;          /* red-black fog */
+  --surface: #1e1215;
+  --line: #3a2328;
+  --fg: #f3e9ea;
+  --muted: #b39a9e;
+  --blue: #2f6bff;        /* gorilla blue: pads */
+  --blue-deep: #1a3fa8;
+  --red: #ff3b3b;         /* warning glow: stop, clipping */
+  --ok: #38d18a;
+  --custom: #8b5cf6;      /* your own clips */
+  --custom-deep: #5631b8;
+  --display: "Bungee", "Impact", "Arial Black", sans-serif;
+  --body: "Rubik", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background: var(--bg) radial-gradient(120% 60% at 50% -10%, #3b0d12 0%, transparent 60%) no-repeat;
+  color: var(--fg);
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap {
+  max-width: 560px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 40px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+header h1 {
+  font-family: var(--display); font-weight: 400;
+  font-size: clamp(30px, 9vw, 42px); line-height: 1; margin: 6px 0 4px;
+  letter-spacing: .01em; text-shadow: 0 0 24px rgba(255,59,59,.45);
+}
+header p { margin: 0; color: var(--muted); }
+
+/* Control strip */
+.controls {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px; display: grid; gap: 10px;
+}
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.row label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); min-width: 52px; }
+input[type=range] { flex: 1; min-width: 0; accent-color: var(--blue); height: 28px; }
+.vol-val { font-variant-numeric: tabular-nums; width: 3.2em; text-align: right; font-weight: 700; }
+.meter { flex: 1; height: 10px; background: var(--surface); border-radius: 6px; overflow: hidden; border: 1px solid var(--line); min-width: 0; }
+.meter i { display: block; height: 100%; width: 0%; background: var(--ok); transition: width .05s linear; }
+.meter.hot i { background: var(--red); }
+.meter-label { font-size: 12px; width: 5.5em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter-label.hot { color: var(--red); font-weight: 700; }
+.toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  font: 500 13px var(--body); color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 7px 12px; cursor: pointer;
+}
+.chip[aria-pressed=true] { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 22%, var(--surface)); }
+.stop {
+  margin-left: auto; font: 400 15px var(--display); letter-spacing: .04em;
+  color: #fff; background: var(--red); border: 0; border-radius: 10px;
+  padding: 9px 16px; cursor: pointer; box-shadow: 0 4px 0 #8f1616;
+}
+.stop:active { transform: translateY(3px); box-shadow: 0 1px 0 #8f1616; }
+
+/* Pads */
+h2 { font: 400 15px var(--display); letter-spacing: .06em; margin: 0 0 10px; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+h2 .chip { margin-left: auto; font-family: var(--body); letter-spacing: 0; }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pad {
+  position: relative; aspect-ratio: 1 / 0.86; max-width: 100%;
+  border: 0; border-radius: 16px; cursor: pointer; color: #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 100%, #fff 12%), var(--blue));
+  box-shadow: 0 6px 0 var(--blue-deep), 0 10px 18px rgba(0,0,0,.45);
+  font: 700 14px/1.15 var(--body); padding: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  transition: transform .06s, box-shadow .06s, filter .2s;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  overflow: hidden; min-width: 0;
+}
+.pad .glyph { font-family: var(--display); font-size: 22px; line-height: 1; opacity: .9; }
+.pad .name { overflow-wrap: anywhere; text-align: center; max-height: 2.4em; overflow: hidden; }
+.pad:active, .pad.hit { transform: translateY(5px); box-shadow: 0 1px 0 var(--blue-deep), 0 3px 8px rgba(0,0,0,.4); }
+.pad.playing { filter: brightness(1.25) saturate(1.2); }
+.pad.custom { background: linear-gradient(180deg, color-mix(in srgb, var(--custom) 100%, #fff 12%), var(--custom)); box-shadow: 0 6px 0 var(--custom-deep), 0 10px 18px rgba(0,0,0,.45); }
+.pad.custom:active, .pad.custom.hit { box-shadow: 0 1px 0 var(--custom-deep), 0 3px 8px rgba(0,0,0,.4); }
+.pad .del {
+  position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--red); color: #fff; font: 700 16px/26px var(--body); text-align: center;
+}
+.pad:focus-visible, .chip:focus-visible, .stop:focus-visible, .add:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.add {
+  aspect-ratio: 1 / 0.86; max-width: 100%; border-radius: 16px; cursor: pointer;
+  border: 2px dashed var(--line); background: transparent; color: var(--muted);
+  font: 500 13px var(--body); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.add b { font-family: var(--display); font-size: 26px; font-weight: 400; color: var(--fg); }
+.empty-note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+
+/* Notes */
+.notes { border-top: 1px solid var(--line); padding-top: 14px; color: var(--muted); font-size: 14px; }
+.notes h3 { font: 400 14px var(--display); color: var(--fg); margin: 0 0 6px; letter-spacing: .05em; }
+.notes ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; max-width: 62ch; }
+.notes b { color: var(--fg); }
+.toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--surface); border: 1px solid var(--line); color: var(--fg);
+  padding: 10px 14px; border-radius: 10px; font-size: 14px; max-width: calc(100% - 32px);
+}
+@media (max-width: 360px) { .grid { gap: 9px; } .pad { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .pad, .meter i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>GILLA BOARD</h1>
+    <p>Tap a pad. Sound goes out your phone into the earbud taped to your Quest mic.</p>
+  </header>
+
+  <section class="controls" aria-label="Controls">
+    <div class="row">
+      <label for="vol">Volume</label>
+      <input id="vol" type="range" min="0" max="100" value="45">
+      <span class="vol-val" id="volVal">45%</span>
+    </div>
+    <div class="row">
+      <label>Level</label>
+      <div class="meter" id="meter"><i></i></div>
+      <span class="meter-label" id="meterLabel">quiet</span>
+    </div>
+    <div class="row">
+      <div class="toggles">
+        <button class="chip" id="oneAtATime" aria-pressed="true">One at a time</button>
+        <button class="chip" id="limiter" aria-pressed="true">Mic limiter</button>
+        <button class="chip" id="wake" aria-pressed="false">Keep screen on</button>
+      </div>
+      <button class="stop" id="stopAll">STOP</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Built-in</h2>
+    <div class="grid" id="builtin"></div>
+  </section>
+
+  <section>
+    <h2>Your clips <button class="chip" id="editBtn" aria-pressed="false">Edit</button></h2>
+    <div class="grid" id="custom">
+      <button class="add" id="addBtn"><b>+</b>Add clips</button>
+    </div>
+    <p class="empty-note" id="emptyNote">Add MP3, WAV or M4A files from your phone. They stay saved on this phone.</p>
+    <input type="file" id="file" accept="audio/*" multiple hidden>
+  </section>
+
+  <section class="notes">
+    <h3>Setup</h3>
+    <ol>
+      <li>Plug wired earbuds into your phone (or a USB-C earbud adapter).</li>
+      <li>Tape one earbud right next to the <b>mic holes on the bottom of the Quest 2</b>, near your nose.</li>
+      <li>Start at about <b>45% volume</b>. If the meter turns red or friends say it sounds crunchy, turn it down.</li>
+      <li>Turn on <b>Mic limiter</b> to stop loud clips from distorting in voice chat.</li>
+      <li>Test in a private room with a friend before going public. Lobbies report soundboard spam.</li>
+    </ol>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+  // ---------- audio graph ----------
+  let ctx, bus, limiter, master, analyser, bypass;
+  const voices = new Set();
+  const playingCount = new Map(); // pad element -> active voices
+
+  function audio() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return ctx; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    bus = ctx.createGain();
+    limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -12; limiter.knee.value = 0; limiter.ratio.value = 20;
+    limiter.attack.value = 0.002; limiter.release.value = 0.12;
+    bypass = ctx.createGain();
+    master = ctx.createGain();
+    analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+    bus.connect(limiter); limiter.connect(master);
+    master.connect(analyser); analyser.connect(ctx.destination);
+    applyLimiter(); applyVolume(); meterLoop();
+    return ctx;
+  }
+  function applyLimiter() {
+    if (!ctx) return;
+    const on = $("#limiter").getAttribute("aria-pressed") === "true";
+    try { bus.disconnect(); } catch (e) {}
+    bus.connect(on ? limiter : master);
+  }
+  function applyVolume() {
+    const v = +$("#vol").value / 100;
+    $("#volVal").textContent = Math.round(v * 100) + "%";
+    if (master) master.gain.setTargetAtTime(v * v * 1.4, ctx.currentTime, 0.02);
+  }
+
+  function newVoice(pad) {
+    const g = ctx.createGain(); g.connect(bus);
+    const v = { g, pad, end: 0 };
+    voices.add(v);
+    if (pad) { playingCount.set(pad, (playingCount.get(pad) || 0) + 1); pad.classList.add("playing"); }
+    return v;
+  }
+  function finishVoice(v) {
+    if (!voices.has(v)) return;
+    voices.delete(v);
+    try { v.g.disconnect(); } catch (e) {}
+    if (v.pad) {
+      const n = (playingCount.get(v.pad) || 1) - 1;
+      playingCount.set(v.pad, n);
+      if (n <= 0) v.pad.classList.remove("playing");
+    }
+  }
+  function stopAll() {
+    if (!ctx) return;
+    for (const v of [...voices]) {
+      v.g.gain.cancelScheduledValues(ctx.currentTime);
+      v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+      setTimeout(() => finishVoice(v), 60);
+    }
+  }
+
+  // ---------- synth helpers ----------
+  let noiseBuf;
+  function noise() {
+    if (noiseBuf) return noiseBuf;
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+  function osc(type, f, t0, t1, out, gain = 0.3) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
+    g.gain.setValueAtTime(gain, Math.max(t0 + 0.01, t1 - 0.04)); g.gain.linearRampToValueAtTime(0, t1);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t1 + 0.02);
+    return { o, g };
+  }
+  function burst(t0, dur, out, { gain = 0.5, type = "highpass", freq = 4000, q = 0.7 } = {}) {
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noise(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    s.connect(f); f.connect(g); g.connect(out); s.start(t0, Math.random()); s.stop(t0 + dur + 0.02);
+  }
+  function tom(t0, f, out, gain = 0.8) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * 0.5, t0 + 0.25);
+    g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 0.32);
+  }
+
+  // Each returns its duration in seconds.
+  const SOUNDS = [
+    { name: "Air horn", glyph: "HONK", play(t, out) {
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.connect(out);
+        const blasts = [[0, .18], [.24, .42], [.5, 1.3]];
+        for (const [a, b] of blasts) for (const f of [466, 470, 587, 932]) osc("sawtooth", f, t + a, t + b, lp, 0.1);
+        return 1.35; } },
+    { name: "Ba dum tss", glyph: "TSS", play(t, out) {
+        tom(t, 180, out); tom(t + .18, 130, out);
+        burst(t + .42, 1.1, out, { gain: .5, freq: 7000 });
+        return 1.55; } },
+    { name: "Sad trombone", glyph: "WAH", play(t, out) {
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1200; lp.connect(out);
+        const notes = [[392, 0, .45], [370, .5, .95], [349, 1, 1.45]];
+        for (const [f, a, b] of notes) osc("sawtooth", f, t + a, t + b, lp, .22);
+        const last = osc("sawtooth", 330, t + 1.5, t + 2.7, lp, .22);
+        const lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = 6; lg.gain.value = 10; lfo.connect(lg); lg.connect(last.o.frequency);
+        lfo.start(t + 1.6); lfo.stop(t + 2.72);
+        return 2.75; } },
+    { name: "Boing", glyph: "BOI", play(t, out) {
+        const { o } = osc("sine", 120, t, t + .7, out, .5);
+        o.frequency.exponentialRampToValueAtTime(420, t + .12);
+        o.frequency.exponentialRampToValueAtTime(160, t + .7);
+        const lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = 22; lg.gain.value = 40; lfo.connect(lg); lg.connect(o.frequency);
+        lfo.start(t); lfo.stop(t + .72);
+        return .75; } },
+    { name: "Laser", glyph: "PEW", play(t, out) {
+        for (let i = 0; i < 3; i++) {
+          const a = t + i * .16, { o } = osc("square", 1800, a, a + .14, out, .16);
+          o.frequency.exponentialRampToValueAtTime(140, a + .14);
+        }
+        return .5; } },
+    { name: "Bass drop", glyph: "BOOM", play(t, out) {
+        const { o } = osc("sine", 140, t, t + 1.4, out, .9);
+        o.frequency.exponentialRampToValueAtTime(32, t + 1.2);
+        burst(t, .9, out, { gain: .7, type: "lowpass", freq: 600 });
+        return 1.45; } },
+    { name: "Siren", glyph: "WEE", play(t, out) {
+        const { o } = osc("sawtooth", 650, t, t + 2, out, .12);
+        for (let i = 0; i < 4; i++) {
+          o.frequency.setValueAtTime(i % 2 ? 650 : 900, t + i * .5);
+        }
+        return 2.05; } },
+    { name: "Drumroll", glyph: "RRR", play(t, out) {
+        let a = 0; while (a < 1.5) { burst(t + a, .08, out, { gain: .35, type: "bandpass", freq: 1800, q: .8 }); a += .045; }
+        tom(t + 1.55, 90, out, 1); burst(t + 1.55, 1.2, out, { gain: .55, freq: 6000 });
+        return 2.8; } },
+    { name: "Victory", glyph: "WIN", play(t, out) {
+        const n = [[523, 0, .14], [659, .15, .29], [784, .3, .44], [1047, .45, 1.1]];
+        for (const [f, a, b] of n) { osc("square", f, t + a, t + b, out, .12); osc("triangle", f / 2, t + a, t + b, out, .15); }
+        return 1.15; } },
+    { name: "Slide up", glyph: "FWEE", play(t, out) {
+        const { o } = osc("sine", 380, t, t + .9, out, .35);
+        o.frequency.exponentialRampToValueAtTime(1700, t + .85);
+        return .95; } },
+    { name: "Wrong", glyph: "ERR", play(t, out) {
+        osc("square", 110, t, t + .7, out, .22); osc("sawtooth", 116, t, t + .7, out, .14);
+        return .75; } },
+    { name: "Ding", glyph: "DING", play(t, out) {
+        for (const [f, gn] of [[1318, .35], [2637, .12], [3951, .05]]) {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = "sine"; o.frequency.value = f;
+          g.gain.setValueAtTime(gn, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.4);
+          o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.45);
+        }
+        return 1.45; } },
+  ];
+
+  // ---------- playing ----------
+  function trigger(pad, fn) {
+    audio();
+    if ($("#oneAtATime").getAttribute("aria-pressed") === "true") stopAll();
+    const v = newVoice(pad);
+    const t = ctx.currentTime + 0.01;
+    let dur = 1;
+    try { dur = fn(t, v.g); } catch (e) { console.error(e); }
+    setTimeout(() => finishVoice(v), (dur + 0.15) * 1000);
+    pad.classList.add("hit"); setTimeout(() => pad.classList.remove("hit"), 90);
+  }
+  function playBuffer(buf) {
+    return (t, out) => {
+      const s = ctx.createBufferSource(); s.buffer = buf; s.connect(out); s.start(t);
+      return buf.duration;
+    };
+  }
+
+  function makePad({ name, glyph, custom }) {
+    const b = document.createElement("button");
+    b.className = "pad" + (custom ? " custom" : "");
+    b.innerHTML = `<span class="glyph"></span><span class="name"></span>`;
+    b.querySelector(".glyph").textContent = glyph;
+    b.querySelector(".name").textContent = name;
+    b.setAttribute("aria-label", "Play " + name);
+    return b;
+  }
+  const builtin = $("#builtin");
+  SOUNDS.forEach(s => {
+    const p = makePad(s);
+    p.addEventListener("pointerdown", e => { e.preventDefault(); trigger(p, s.play); });
+    p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(p, s.play); } });
+    builtin.appendChild(p);
+  });
+
+  // ---------- custom clips (saved on this device) ----------
+  const DB = "gilla-board", STORE = "clips";
+  let editing = false;
+  function openDB() {
+    return new Promise((res, rej) => {
+      try {
+        const r = indexedDB.open(DB, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "id" });
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      } catch (e) { rej(e); }
+    });
+  }
+  async function dbAll() { try { const db = await openDB(); return await new Promise((res, rej) => { const q = db.transaction(STORE).objectStore(STORE).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); } catch (e) { return []; } }
+  async function dbPut(rec) { try { const db = await openDB(); db.transaction(STORE, "readwrite").objectStore(STORE).put(rec); return true; } catch (e) { return false; } }
+  async function dbDel(id) { try { const db = await openDB(); db.transaction(STORE, "readwrite").objectStore(STORE).delete(id); } catch (e) {} }
+
+  const customGrid = $("#custom"), addBtn = $("#addBtn");
+  function decode(arrayBuf) {
+    audio();
+    return new Promise((res, rej) => ctx.decodeAudioData(arrayBuf.slice(0), res, rej));
+  }
+  async function addClipPad(rec) {
+    let buf = null;
+    const label = rec.name.replace(/\.[^.]+$/, "").slice(0, 28);
+    const p = makePad({ name: label, glyph: "♪", custom: true });
+    const del = document.createElement("span"); del.className = "del"; del.textContent = "×"; del.hidden = !editing;
+    p.appendChild(del);
+    p.addEventListener("pointerdown", async e => {
+      e.preventDefault();
+      if (editing) { await dbDel(rec.id); p.remove(); updateEmpty(); toast("Removed " + label); return; }
+      try { buf = buf || await decode(rec.data); trigger(p, playBuffer(buf)); }
+      catch (err) { toast("Can't play " + label + ". Try an MP3 or WAV file."); }
+    });
+    customGrid.insertBefore(p, addBtn);
+    updateEmpty();
+  }
+  function updateEmpty() { $("#emptyNote").hidden = customGrid.querySelectorAll(".pad").length > 0; }
+
+  addBtn.addEventListener("click", () => { audio(); $("#file").click(); });
+  $("#file").addEventListener("change", async e => {
+    const files = [...e.target.files]; e.target.value = "";
+    let added = 0, unsaved = false;
+    for (const f of files) {
+      const data = await f.arrayBuffer();
+      try { await decode(data); } catch (err) { toast("Skipped " + f.name + ": not a playable audio file."); continue; }
+      const rec = { id: Date.now() + "-" + Math.random().toString(36).slice(2), name: f.name, data };
+      if (!(await dbPut(rec))) unsaved = true;
+      addClipPad(rec); added++;
+    }
+    if (added) toast(`Added ${added} clip${added > 1 ? "s" : ""}` + (unsaved ? " (won't be saved after you close this page)" : ""));
+  });
+  $("#editBtn").addEventListener("click", () => {
+    editing = !editing; $("#editBtn").setAttribute("aria-pressed", editing);
+    $("#editBtn").textContent = editing ? "Done" : "Edit";
+    customGrid.querySelectorAll(".del").forEach(d => d.hidden = !editing);
+    if (editing) toast("Tap a clip to remove it");
+  });
+  dbAll().then(recs => recs.forEach(addClipPad));
+
+  // ---------- controls ----------
+  $("#vol").addEventListener("input", applyVolume);
+  function toggle(btn, cb) { btn.addEventListener("click", () => { const on = btn.getAttribute("aria-pressed") !== "true"; btn.setAttribute("aria-pressed", on); cb && cb(on); }); }
+  toggle($("#oneAtATime"));
+  toggle($("#limiter"), applyLimiter);
+  let lock = null;
+  toggle($("#wake"), async on => {
+    try {
+      if (on) { lock = await navigator.wakeLock.request("screen"); }
+      else if (lock) { await lock.release(); lock = null; }
+    } catch (e) { $("#wake").setAttribute("aria-pressed", "false"); toast("This browser won't keep the screen on. Raise your screen timeout instead."); }
+  });
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible" && $("#wake").getAttribute("aria-pressed") === "true") {
+      try { lock = await navigator.wakeLock.request("screen"); } catch (e) {}
+    }
+  });
+  $("#stopAll").addEventListener("click", stopAll);
+
+  // ---------- level meter ----------
+  function meterLoop() {
+    const data = new Float32Array(analyser.fftSize);
+    const bar = $("#meter i"), meter = $("#meter"), label = $("#meterLabel");
+    let hold = 0;
+    (function tick() {
+      analyser.getFloatTimeDomainData(data);
+      let peak = 0; for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+      const pct = Math.min(100, peak * 100);
+      bar.style.width = pct + "%";
+      const hot = peak > 0.95;
+      if (hot) hold = 30; else if (hold > 0) hold--;
+      meter.classList.toggle("hot", hold > 0); label.classList.toggle("hot", hold > 0);
+      label.textContent = hold > 0 ? "too loud" : peak < 0.02 ? "quiet" : Math.round(pct) + "%";
+      requestAnimationFrame(tick);
+    })();
+  }
+
+  // ---------- misc ----------
+  let toastT;
+  function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+  function $(s) { return document.querySelector(s); }
+})();
+</script>
